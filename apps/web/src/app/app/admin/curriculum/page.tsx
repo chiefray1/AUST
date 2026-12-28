@@ -23,6 +23,7 @@ import { useToast } from "@/components/toast";
 import { api, errorMessage } from "@/lib/api";
 import { hasPerm, useAuthStore } from "@/lib/auth-store";
 import { formatDateTime } from "@/lib/format";
+import { useQueryParam } from "@/lib/hooks";
 import { useAction } from "@/lib/use-action";
 import type { GradeScaleBand, Rubric } from "@/lib/types";
 
@@ -491,7 +492,9 @@ function ScaleTab() {
 export default function AdminCurriculumPage() {
   const user = useAuthStore((s) => s.user);
   const canManage = hasPerm(user, "assessments:manage_rubrics");
-  const [tab, setTab] = useState<Tab>("rubrics");
+  const [requestedTab, setRequestedTab] = useQueryParam("tab", "");
+  const tab: Tab = requestedTab === "scale" ? "scale" : "rubrics";
+  const setTab = (next: Tab) => setRequestedTab(next === "rubrics" ? "" : next);
 
   if (!canManage) {
     return (

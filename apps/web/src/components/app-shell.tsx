@@ -116,7 +116,7 @@ function navSections(user: User, unread: number): NavSection[] {
           href: "/app/admin",
           label: "Admin Console",
           icon: <ShieldCheck className="h-4 w-4" />,
-          show: hasAnyPerm(user, ["admin:health", "settings:manage", "ai:configure", "audit:view"]),
+          show: hasAnyPerm(user, ["admin:dashboard", "admin:health", "settings:manage", "ai:configure", "audit:view"]),
           exact: true,
         },
         {

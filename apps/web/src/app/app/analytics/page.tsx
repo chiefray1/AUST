@@ -34,6 +34,7 @@ import { useToast } from "@/components/toast";
 import { api, downloadFile, errorMessage, queryString } from "@/lib/api";
 import { hasPerm, useAuthStore } from "@/lib/auth-store";
 import { formatDateTime, formatNumber, statusLabel, statusTone, titleCase } from "@/lib/format";
+import { useQueryParam } from "@/lib/hooks";
 import type { AIUsageSummary, DepartmentsAnalytics, MySummary, OverviewAnalytics } from "@/lib/types";
 
 // The API returns facilities from /university/faculties; alias avoids a hard dependency on the generated types.
@@ -196,8 +197,10 @@ export default function AnalyticsPage() {
     [canOwn, canUniversity, canDept],
   );
   const firstVisible = (tabs.find((t) => !t.hidden)?.value ?? "mine") as Tab;
-  const [tab, setTab] = useState<Tab>(firstVisible);
-  const activeTab = tabs.find((t) => t.value === tab && !t.hidden) ? tab : firstVisible;
+  const [requestedTab, setRequestedTab] = useQueryParam("tab", "");
+  const tab = tabs.some((t) => t.value === requestedTab && !t.hidden) ? (requestedTab as Tab) : firstVisible;
+  const setTab = (next: Tab) => setRequestedTab(next === firstVisible ? "" : next);
+  const activeTab = tab;
 
   const [facultyId, setFacultyId] = useState("");
   const [supervisorDeptId, setSupervisorDeptId] = useState("");

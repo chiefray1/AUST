@@ -3,22 +3,38 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
+  AlertTriangle,
+  ArrowRight,
+  BarChart3,
+  BookMarked,
+  BookOpen,
   Bot,
+  Building2,
   CheckCircle2,
+  ClipboardCheck,
   Cpu,
   Database,
   FileClock,
+  FolderKanban,
+  GraduationCap,
   HeartPulse,
   Layers,
+  Lightbulb,
+  Lock,
   Pencil,
   Plus,
   RefreshCw,
+  Rocket,
+  Scale,
   ScrollText,
   Settings2,
   ShieldCheck,
   Trash2,
+  Users,
+  Wallet,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 
 import {
   Alert,
@@ -34,17 +50,29 @@ import {
   Progress,
   Select,
   Skeleton,
+  StatCard,
   Tabs,
   Textarea,
 } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { api, errorMessage, queryString } from "@/lib/api";
 import { hasAnyPerm, hasPerm, useAuthStore } from "@/lib/auth-store";
-import { formatDateTime, formatNumber, statusLabel, statusTone, titleCase } from "@/lib/format";
+import {
+  formatDateTime,
+  formatMoney,
+  formatNumber,
+  relativeTime,
+  statusLabel,
+  statusTone,
+  titleCase,
+  truncate,
+  type Tone,
+} from "@/lib/format";
+import { useQueryParam } from "@/lib/hooks";
 import { useAction } from "@/lib/use-action";
-import type { AIAgent, AIProvider, AIUsageSummary, AuditLog, Paginated, SystemSetting } from "@/lib/types";
+import type { AdminOverview, AIAgent, AIProvider, AIUsageSummary, AuditLog, Paginated, SystemSetting } from "@/lib/types";
 
-type Tab = "health" | "settings" | "agents" | "providers" | "stages" | "audit" | "jobs" | "usage";
+type Tab = "overview" | "health" | "settings" | "agents" | "providers" | "stages" | "audit" | "jobs" | "usage";
 
 interface StageTemplate {
   id: string;
@@ -85,6 +113,662 @@ interface AgentFull extends AIAgent {
   temperature?: number | null;
   keywords?: string[];
   is_active?: boolean;
+}
+
+// --------------------------------------------------------------------------- command centre
+function QueueRow({
+  href,
+  title,
+  meta,
+  badge,
+  tone = "neutral",
+}: {
+  href: string;
+  title: string;
+  meta: string;
+  badge?: string;
+  tone?: Tone;
+}) {
+  return (
+    <Link href={href} className="flex items-start justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-slate-50">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-slate-800">{title}</span>
+        <span className="mt-0.5 block truncate text-[11px] text-slate-500">{meta}</span>
+      </span>
+      {badge ? (
+        <Badge tone={tone} className="shrink-0">
+          {badge}
+        </Badge>
+      ) : null}
+    </Link>
+  );
+}
+
+function QueueCard({
+  title,
+  icon,
+  count,
+  href,
+  empty,
+  children,
+}: {
+  title: string;
+  icon: ReactNode;
+  count: number;
+  href: string;
+  empty: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="flex flex-col overflow-hidden p-0">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="text-navy-600">{icon}</span>
+          <span className="truncate text-sm font-bold text-slate-900">{title}</span>
+          <Badge tone={count > 0 ? "warn" : "neutral"}>{count}</Badge>
+        </div>
+        <Link
+          href={href}
+          className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-navy-700 hover:text-navy-900"
+        >
+          Open <ArrowRight className="h-3 w-3" />
+        </Link>
+      </div>
+      <div className="flex-1 divide-y divide-slate-100">
+        {count === 0 ? <div className="px-4 py-5 text-xs text-slate-500">{empty}</div> : children}
+      </div>
+    </Card>
+  );
+}
+
+interface ModuleLink {
+  href?: string;
+  onClick?: () => void;
+  title: string;
+  description: string;
+  icon: ReactNode;
+  metric?: string;
+}
+
+function ModuleCard({ item }: { item: ModuleLink }) {
+  const body = (
+    <>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy-700">{item.icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <span className="text-sm font-bold text-slate-900 group-hover:text-navy-800">{item.title}</span>
+          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-300 group-hover:text-navy-600" />
+        </span>
+        <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">{item.description}</span>
+        {item.metric ? (
+          <span className="mt-1.5 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+            {item.metric}
+          </span>
+        ) : null}
+      </span>
+    </>
+  );
+  const className =
+    "group flex w-full items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-navy-300 hover:shadow-sm";
+  if (item.href) {
+    return (
+      <Link href={item.href} className={className}>
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" onClick={item.onClick} className={className}>
+      {body}
+    </button>
+  );
+}
+
+function OverviewTab({ onOpenTab }: { onOpenTab: (tab: Tab) => void }) {
+  const query = useQuery({
+    queryKey: ["admin", "overview"],
+    queryFn: () => api.get<AdminOverview>("/admin/overview"),
+    retry: 0,
+    refetchInterval: 60_000,
+  });
+
+  if (query.isLoading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-28" />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-28" />
+          ))}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-52" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (query.isError) return <ErrorState message={errorMessage(query.error)} onRetry={() => query.refetch()} />;
+  const data = query.data;
+  if (!data) return null;
+
+  const { kpis, queues, capabilities: caps, current_term: term, viewer } = data;
+  const approvals = kpis.stages_pending + kpis.assessments_pending + kpis.grades_draft + kpis.grades_approved;
+  const oversight =
+    kpis.appeals_open + kpis.incubation_open + kpis.funding_open + kpis.startups_pending_verification + kpis.projects_at_risk;
+
+  const modules: ModuleLink[] = [];
+  if (caps.users) {
+    modules.push({
+      href: "/app/admin/users",
+      title: "Users & roles",
+      description: "Create accounts, assign role-based permissions, import CSV rosters and reset passwords.",
+      icon: <Users className="h-4 w-4" />,
+      metric: `${formatNumber(kpis.users_total)} accounts · ${formatNumber(kpis.users_active)} active`,
+    });
+  }
+  if (caps.org) {
+    modules.push({
+      href: "/app/admin/university?tab=sessions",
+      title: "University setup",
+      description: "Faculties, departments, programmes, sessions, semesters and project categories.",
+      icon: <Building2 className="h-4 w-4" />,
+      metric:
+        term.semester_locked === null || term.semester_locked === undefined
+          ? "No current semester"
+          : term.semester_locked
+            ? "Current semester locked"
+            : "Current semester open",
+    });
+  }
+  if (caps.rubrics) {
+    modules.push({
+      href: "/app/admin/curriculum",
+      title: "Rubrics & grading scale",
+      description: "Manage assessment rubric criteria, weights and the letter-grade scale.",
+      icon: <GraduationCap className="h-4 w-4" />,
+    });
+  }
+  if (caps.ideas_review) {
+    modules.push({
+      href: "/app/ideas?tab=review",
+      title: "Ideas review",
+      description: "Review submitted student ideas. Confidential ideas stay visible only to authorised staff.",
+      icon: <Lightbulb className="h-4 w-4" />,
+      metric: `${kpis.ideas_pending} pending`,
+    });
+  }
+  if (caps.projects) {
+    modules.push({
+      href: "/app/projects",
+      title: "Projects & stages",
+      description: "Monitor the ten-stage journey, assignments, milestones and at-risk projects.",
+      icon: <FolderKanban className="h-4 w-4" />,
+      metric: `${kpis.projects_active} active · ${kpis.projects_at_risk} at risk`,
+    });
+  }
+  if (caps.grades) {
+    modules.push({
+      href: "/app/grades?tab=grades",
+      title: "Grades & moderation",
+      description: "Compute grades from approved assessments, approve, publish and moderate marks.",
+      icon: <ClipboardCheck className="h-4 w-4" />,
+      metric: `${kpis.grades_draft + kpis.grades_approved} awaiting action`,
+    });
+  }
+  if (caps.appeals) {
+    modules.push({
+      href: "/app/grades?tab=appeals",
+      title: "Grade appeals",
+      description: "Review and resolve student grade appeals with a recorded decision.",
+      icon: <Scale className="h-4 w-4" />,
+      metric: `${kpis.appeals_open} open`,
+    });
+  }
+  if (caps.incubation) {
+    modules.push({
+      href: "/app/incubation?tab=applications",
+      title: "Incubation pipeline",
+      description: "Assess readiness, recommend applications and record incubation decisions.",
+      icon: <Rocket className="h-4 w-4" />,
+      metric: `${kpis.incubation_open} open · ${kpis.incubation_awaiting_decision} awaiting decision`,
+    });
+  }
+  if (caps.funding) {
+    modules.push({
+      href: "/app/incubation?tab=funding",
+      title: "Funding & opportunities",
+      description: "Publish funding opportunities and decide student funding applications.",
+      icon: <Wallet className="h-4 w-4" />,
+      metric: `${kpis.funding_open} pending`,
+    });
+  }
+  if (caps.startups) {
+    modules.push({
+      href: "/app/projects",
+      title: "Startup verification",
+      description: "Verify registration evidence from each project's Venture & Incubation tab.",
+      icon: <ShieldCheck className="h-4 w-4" />,
+      metric: `${kpis.startups_pending_verification} pending · ${kpis.startups_verified} verified`,
+    });
+  }
+  if (caps.library) {
+    modules.push({
+      href: "/app/library",
+      title: "Knowledge library",
+      description: caps.library_manage
+        ? "Publish and curate research papers, templates and learning resources."
+        : "Browse research and learning resources.",
+      icon: <BookOpen className="h-4 w-4" />,
+      metric: `${kpis.library_published} published${caps.library_manage ? ` · ${kpis.library_drafts} drafts` : ""}`,
+    });
+  }
+  if (caps.passport) {
+    modules.push({
+      href: "/app/passport",
+      title: "Innovation passports",
+      description: "Issue verified entries, certificates and awards; verify university credentials.",
+      icon: <BookMarked className="h-4 w-4" />,
+    });
+  }
+  if (caps.analytics) {
+    modules.push({
+      href: "/app/analytics",
+      title: "Analytics & exports",
+      description: "University and departmental insights, supervisor activity and downloadable reports.",
+      icon: <BarChart3 className="h-4 w-4" />,
+    });
+  }
+
+  const platformModules: ModuleLink[] = [
+    {
+      onClick: () => onOpenTab("settings"),
+      title: "System settings",
+      description: "Registration, MFA, stage duration, incubation threshold and AI defaults.",
+      icon: <Settings2 className="h-4 w-4" />,
+    },
+    {
+      onClick: () => onOpenTab("agents"),
+      title: "AI agents",
+      description: "Configure advisory mentor agents, prompts, keywords and stage routing.",
+      icon: <Bot className="h-4 w-4" />,
+    },
+    {
+      onClick: () => onOpenTab("providers"),
+      title: "AI providers",
+      description: "Default provider, models, credentials, budgets and fallbacks.",
+      icon: <Cpu className="h-4 w-4" />,
+    },
+    {
+      onClick: () => onOpenTab("stages"),
+      title: "Stage templates",
+      description: "Edit the DB-driven ten-stage journey objectives and criteria.",
+      icon: <Layers className="h-4 w-4" />,
+    },
+    {
+      onClick: () => onOpenTab("audit"),
+      title: "Audit log",
+      description: "Search significant actions with actor, entity, metadata and IP details.",
+      icon: <ScrollText className="h-4 w-4" />,
+    },
+    {
+      onClick: () => onOpenTab("jobs"),
+      title: "Background jobs",
+      description: "Inspect queued, running, completed and failed background jobs.",
+      icon: <FileClock className="h-4 w-4" />,
+    },
+    {
+      onClick: () => onOpenTab("usage"),
+      title: "AI usage",
+      description: "Token consumption and estimated cost by feature, provider and day.",
+      icon: <Activity className="h-4 w-4" />,
+    },
+    {
+      onClick: () => onOpenTab("health"),
+      title: "Health & integrations",
+      description: "Service status, storage, rate limits and honest integration configuration state.",
+      icon: <HeartPulse className="h-4 w-4" />,
+    },
+  ].filter((item) => {
+    const key = item.title;
+    if (key === "System settings" || key === "Stage templates") return caps.settings;
+    if (key === "AI agents" || key === "AI providers") return caps.ai_configure;
+    if (key === "Audit log") return caps.audit;
+    if (key === "Background jobs" || key === "Health & integrations") return caps.health;
+    if (key === "AI usage") return caps.health || caps.ai_configure;
+    return false;
+  });
+
+  return (
+    <div className="space-y-6">
+      <Card className="p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={viewer.is_super_admin ? "purple" : "info"}>
+                {viewer.role_label ?? titleCase(viewer.role)}
+              </Badge>
+              {term.session ? (
+                <span className="text-xs font-semibold text-slate-600">
+                  {term.session}
+                  {term.semester ? ` · ${term.semester}` : ""}
+                </span>
+              ) : null}
+              {term.semester_locked !== null && term.semester_locked !== undefined ? (
+                <Badge tone={term.semester_locked ? "warn" : "success"}>
+                  {term.semester_locked ? "Semester locked" : "Semester open"}
+                </Badge>
+              ) : null}
+            </div>
+            <h2 className="mt-2 text-lg font-extrabold text-slate-900">Welcome, {viewer.full_name}</h2>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
+              {viewer.is_super_admin
+                ? "Institution-wide oversight plus platform configuration. Queues are computed live from the database; open any module to act."
+                : "Institution-wide oversight of ideas, assessments, incubation and startup verification. Platform configuration remains with the super administrator."}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="text-right text-[11px] text-slate-400">Generated {formatDateTime(data.generated_at)}</div>
+            <Button size="sm" variant="outline" onClick={() => query.refetch()}>
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Active users"
+          value={formatNumber(kpis.users_active)}
+          hint={`${formatNumber(kpis.students_total)} students · ${formatNumber(kpis.staff_total)} staff · ${formatNumber(kpis.users_total)} total`}
+          icon={<Users className="h-4 w-4" />}
+          tone="info"
+        />
+        <StatCard
+          label="Live projects"
+          value={formatNumber(kpis.projects_active)}
+          hint={`${formatNumber(kpis.projects_incubating)} incubating · ${formatNumber(kpis.projects_at_risk)} at risk · ${formatNumber(kpis.projects_total)} total`}
+          icon={<FolderKanban className="h-4 w-4" />}
+          tone={kpis.projects_at_risk > 0 ? "warn" : "success"}
+        />
+        <StatCard
+          label="Pending approvals"
+          value={formatNumber(approvals)}
+          hint={`${kpis.stages_pending} stages · ${kpis.assessments_pending} assessments · ${kpis.grades_draft} draft grades · ${kpis.grades_approved} to publish`}
+          icon={<ClipboardCheck className="h-4 w-4" />}
+          tone={approvals > 0 ? "warn" : "success"}
+        />
+        <StatCard
+          label="Open oversight"
+          value={formatNumber(oversight)}
+          hint={`${kpis.appeals_open} appeals · ${kpis.incubation_open} incubation · ${kpis.funding_open} funding · ${kpis.startups_pending_verification} startups`}
+          icon={<AlertTriangle className="h-4 w-4" />}
+          tone={oversight > 0 ? "danger" : "success"}
+        />
+      </div>
+
+      <section>
+        <div className="mb-3">
+          <h2 className="text-base font-extrabold text-slate-900">Oversight queues</h2>
+          <p className="text-xs text-slate-500">
+            Items waiting for a decision or action across the institution, oldest first. Open a queue to work through it.
+          </p>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          {(caps.ideas_review || caps.projects) && (
+            <QueueCard
+              title="Ideas awaiting review"
+              icon={<Lightbulb className="h-4 w-4" />}
+              count={queues.ideas.count}
+              href="/app/ideas?tab=review&status=submitted"
+              empty="No ideas are waiting for review."
+            >
+              {queues.ideas.items.map((i) => (
+                <QueueRow
+                  key={i.id}
+                  href={`/app/ideas?tab=review&status=${encodeURIComponent(i.status)}`}
+                  title={i.title}
+                  meta={`${i.category ?? "Uncategorised"} · ${i.submitted_by?.full_name ?? "Unknown"} · ${formatDateTime(i.submitted_at)}`}
+                  badge={statusLabel(i.status)}
+                  tone={statusTone(i.status)}
+                />
+              ))}
+            </QueueCard>
+          )}
+          {(caps.projects || caps.ideas_review) && (
+            <QueueCard
+              title="Stages awaiting approval"
+              icon={<CheckCircle2 className="h-4 w-4" />}
+              count={queues.stages.count}
+              href="/app/projects"
+              empty="No stage submissions are awaiting approval."
+            >
+              {queues.stages.items.map((i) => (
+                <QueueRow
+                  key={i.id}
+                  href={`/app/projects/${i.project_id}`}
+                  title={`${i.project_code} · ${i.project_title}`}
+                  meta={`Stage ${i.stage_number}: ${i.stage_name} · ${i.owner?.full_name ?? "No owner"} · ${formatDateTime(i.submitted_at ?? i.due_date)}`}
+                  badge="Submitted"
+                  tone="info"
+                />
+              ))}
+            </QueueCard>
+          )}
+          {caps.grades && (
+            <QueueCard
+              title="Assessments awaiting approval"
+              icon={<ClipboardCheck className="h-4 w-4" />}
+              count={queues.assessments.count}
+              href="/app/grades?tab=grades"
+              empty="No assessor submissions are waiting for approval."
+            >
+              {queues.assessments.items.map((i) => (
+                <QueueRow
+                  key={i.id}
+                  href={`/app/projects/${i.project_id}?tab=assessments`}
+                  title={`${i.project_code} · ${i.project_title}`}
+                  meta={`Stage ${i.stage_number} · ${i.assessor?.full_name ?? titleCase(i.assessor_type)} · ${i.percentage != null ? `${i.percentage.toFixed(1)}%` : "Awaiting score"}`}
+                  badge={statusLabel(i.status)}
+                  tone={statusTone(i.status)}
+                />
+              ))}
+            </QueueCard>
+          )}
+          {caps.grades && (
+            <QueueCard
+              title="Grades awaiting action"
+              icon={<GraduationCap className="h-4 w-4" />}
+              count={queues.grades.count}
+              href="/app/grades?tab=grades"
+              empty="No draft or approved grades are waiting."
+            >
+              {queues.grades.items.map((i) => (
+                <QueueRow
+                  key={i.id}
+                  href="/app/grades?tab=grades"
+                  title={`${i.student?.full_name ?? "Student"} · ${i.project_title}`}
+                  meta={`${i.project_code} · ${i.percentage != null ? `${i.percentage.toFixed(1)}%` : "No mark"}${i.letter_grade ? ` (${i.letter_grade})` : ""}${i.completeness != null ? ` · ${Math.round(i.completeness)}% complete` : ""}`}
+                  badge={statusLabel(i.status)}
+                  tone={statusTone(i.status)}
+                />
+              ))}
+            </QueueCard>
+          )}
+          {caps.appeals && (
+            <QueueCard
+              title="Open grade appeals"
+              icon={<Scale className="h-4 w-4" />}
+              count={queues.appeals.count}
+              href="/app/grades?tab=appeals"
+              empty="No student appeals are open."
+            >
+              {queues.appeals.items.map((i) => (
+                <QueueRow
+                  key={i.id}
+                  href="/app/grades?tab=appeals"
+                  title={`${i.student?.full_name ?? "Student"} · ${i.project_title}`}
+                  meta={`${i.project_code} · ${truncate(i.reason, 90)} · ${relativeTime(i.created_at)}`}
+                  badge={statusLabel(i.status)}
+                  tone={statusTone(i.status)}
+                />
+              ))}
+            </QueueCard>
+          )}
+          {caps.incubation && (
+            <QueueCard
+              title="Incubation applications"
+              icon={<Rocket className="h-4 w-4" />}
+              count={queues.incubation.count}
+              href="/app/incubation?tab=applications"
+              empty="No incubation applications are open."
+            >
+              {queues.incubation.items.map((i) => (
+                <QueueRow
+                  key={i.id}
+                  href="/app/incubation?tab=applications"
+                  title={`${i.project_code} · ${i.project_title}`}
+                  meta={`${i.submitted_by?.full_name ?? "Unknown"}${i.readiness_score != null ? ` · readiness ${i.readiness_score.toFixed(0)}%` : ""}${i.cohort ? ` · ${i.cohort}` : ""} · ${formatDateTime(i.updated_at)}`}
+                  badge={statusLabel(i.status)}
+                  tone={statusTone(i.status)}
+                />
+              ))}
+            </QueueCard>
+          )}
+          {caps.funding && (
+            <QueueCard
+              title="Funding applications"
+              icon={<Wallet className="h-4 w-4" />}
+              count={queues.funding.count}
+              href="/app/incubation?tab=funding"
+              empty="No funding applications are awaiting a decision."
+            >
+              {queues.funding.items.map((i) => (
+                <QueueRow
+                  key={i.id}
+                  href="/app/incubation?tab=funding"
+                  title={i.opportunity_title}
+                  meta={`${i.project_code} · ${formatMoney(i.amount_requested, i.currency)} · ${i.submitted_by?.full_name ?? "Unknown"} · ${relativeTime(i.created_at)}`}
+                  badge={statusLabel(i.status)}
+                  tone={statusTone(i.status)}
+                />
+              ))}
+            </QueueCard>
+          )}
+          {caps.startups && (
+            <QueueCard
+              title="Startup verification"
+              icon={<ShieldCheck className="h-4 w-4" />}
+              count={queues.startups.count}
+              href="/app/projects?incubation_status=incubating"
+              empty="No startup registrations are awaiting verification."
+            >
+              {queues.startups.items.map((i) => (
+                <QueueRow
+                  key={i.id}
+                  href={`/app/projects/${i.project_id}?tab=venture`}
+                  title={i.startup_name}
+                  meta={`${i.project_code} · ${titleCase(i.registration_status)} · evidence ${i.evidence_attached ? "attached" : "missing"} · stage ${titleCase(i.stage)}`}
+                  badge="Needs verification"
+                  tone="warn"
+                />
+              ))}
+            </QueueCard>
+          )}
+          {caps.projects && (
+            <QueueCard
+              title="At-risk projects"
+              icon={<AlertTriangle className="h-4 w-4" />}
+              count={queues.at_risk_projects.count}
+              href="/app/projects?status=active"
+              empty="No active projects have overdue stages or milestones."
+            >
+              {queues.at_risk_projects.items.map((i) => (
+                <QueueRow
+                  key={i.project_id}
+                  href={`/app/projects/${i.project_id}`}
+                  title={`${i.project_code} · ${i.title}`}
+                  meta={[
+                    i.overdue_stages ? `${i.overdue_stages} overdue stage${i.overdue_stages > 1 ? "s" : ""}` : null,
+                    i.overdue_milestones ? `${i.overdue_milestones} overdue milestone${i.overdue_milestones > 1 ? "s" : ""}` : null,
+                    i.earliest_due_at ? `oldest due ${formatDateTime(i.earliest_due_at)}` : null,
+                    i.owner?.full_name,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  badge="At risk"
+                  tone="danger"
+                />
+              ))}
+            </QueueCard>
+          )}
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-3">
+          <h2 className="text-base font-extrabold text-slate-900">Manage the system</h2>
+          <p className="text-xs text-slate-500">Every module your role can access, with live workload indicators.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {modules.map((item) => (
+            <ModuleCard key={item.title} item={item} />
+          ))}
+        </div>
+      </section>
+
+      {platformModules.length > 0 ? (
+        <section>
+          <div className="mb-3">
+            <h2 className="text-base font-extrabold text-slate-900">Platform administration</h2>
+            <p className="text-xs text-slate-500">Super administrator configuration and operations, kept separate from academic oversight.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {platformModules.map((item) => (
+              <ModuleCard key={item.title} item={item} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {caps.audit ? (
+        <Card className="overflow-hidden p-0">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <ScrollText className="h-4 w-4 text-navy-600" /> Recent activity
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenTab("audit")}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-navy-700 hover:text-navy-900"
+            >
+              Open audit log <ArrowRight className="h-3 w-3" />
+            </button>
+          </div>
+          {data.recent_activity.length === 0 ? (
+            <div className="px-4 py-5 text-xs text-slate-500">No audited actions yet.</div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {data.recent_activity.map((a) => (
+                <li key={a.id} className="flex items-start justify-between gap-3 px-4 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-800">{a.action.replace(/\./g, " · ").replace(/_/g, " ")}</div>
+                    <div className="mt-0.5 text-[11px] text-slate-500">
+                      {a.actor?.full_name ?? "System"}
+                      {a.actor_role ? ` (${titleCase(a.actor_role)})` : ""}
+                      {a.entity_type ? ` · ${titleCase(a.entity_type)}` : ""}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-[11px] text-slate-400">{formatDateTime(a.created_at)}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      ) : null}
+    </div>
+  );
 }
 
 function HealthTab() {
@@ -1265,13 +1949,16 @@ function UsageTab() {
 
 export default function AdminPage() {
   const user = useAuthStore((s) => s.user);
+  const canOverview = hasPerm(user, "admin:dashboard");
   const canHealth = hasPerm(user, "admin:health");
   const canSettings = hasPerm(user, "settings:manage");
   const canAi = hasPerm(user, "ai:configure");
   const canAudit = hasPerm(user, "audit:view");
+  const [requestedTab, setRequestedTab] = useQueryParam("tab", "");
 
   const tabs = useMemo(
     () => [
+      { value: "overview", label: "Overview", hidden: !canOverview },
       { value: "health", label: "Health & integrations", hidden: !canHealth },
       { value: "settings", label: "System settings", hidden: !canSettings },
       { value: "agents", label: "AI agents", hidden: !canAi },
@@ -1281,13 +1968,18 @@ export default function AdminPage() {
       { value: "jobs", label: "Jobs", hidden: !canHealth },
       { value: "usage", label: "AI usage", hidden: !(canHealth || canAi) },
     ],
-    [canHealth, canSettings, canAi, canAudit],
+    [canOverview, canHealth, canSettings, canAi, canAudit],
   );
   const firstVisible = (tabs.find((t) => !t.hidden)?.value ?? "health") as Tab;
-  const [tab, setTab] = useState<Tab>(firstVisible);
+  const tab = useMemo<Tab>(() => {
+    if (requestedTab && tabs.some((t) => t.value === requestedTab && !t.hidden)) return requestedTab as Tab;
+    return firstVisible;
+  }, [requestedTab, tabs, firstVisible]);
+  const setTab = (next: Tab) => setRequestedTab(next === firstVisible ? "" : next);
   const activeTab = tabs.find((t) => t.value === tab && !t.hidden) ? tab : firstVisible;
+  const isSuperAdmin = user?.role_names?.includes("super_admin") ?? false;
 
-  if (!hasAnyPerm(user, ["admin:health", "settings:manage", "ai:configure", "audit:view"])) {
+  if (!hasAnyPerm(user, ["admin:dashboard", "admin:health", "settings:manage", "ai:configure", "audit:view"])) {
     return (
       <EmptyState
         icon={<ShieldCheck className="h-7 w-7" />}
@@ -1300,11 +1992,18 @@ export default function AdminPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Administration"
-        title="Admin console"
-        description="Platform health, configuration, AI agents and providers, stage templates, audit trail and background jobs."
+        eyebrow={canOverview ? "Command centre" : "Administration"}
+        title={canOverview ? (isSuperAdmin ? "Admin dashboard" : "Idea Chancellor dashboard") : "Admin console"}
+        description={
+          canOverview
+            ? isSuperAdmin
+              ? "Institution-wide oversight and platform administration: live queues, academic workflows, user management, configuration, AI operations and audit trail."
+              : "Institution-wide oversight of ideas, projects, assessments, grades, appeals, incubation, funding, startups and passports, with direct links to each workflow."
+            : "Platform health, configuration, AI agents and providers, stage templates, audit trail and background jobs."
+        }
       />
       <Tabs items={tabs} value={activeTab} onChange={(v) => setTab(v as Tab)} className="mb-5" />
+      {activeTab === "overview" && canOverview ? <OverviewTab onOpenTab={(next) => setTab(next)} /> : null}
       {activeTab === "health" && canHealth ? <HealthTab /> : null}
       {activeTab === "settings" && canSettings ? <SettingsTab /> : null}
       {activeTab === "agents" && canAi ? <AgentsTab /> : null}

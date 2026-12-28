@@ -37,6 +37,7 @@ import { useToast } from "@/components/toast";
 import { api, errorMessage } from "@/lib/api";
 import { hasPerm, useAuthStore } from "@/lib/auth-store";
 import { formatDate, formatDateTime, formatMoney, statusLabel, statusTone } from "@/lib/format";
+import { useQueryParam } from "@/lib/hooks";
 import { useAction } from "@/lib/use-action";
 import type {
   FundingApplication,
@@ -54,7 +55,11 @@ export default function IncubationPage() {
   const queryClient = useQueryClient();
   const { busy, run } = useAction();
 
-  const [tab, setTab] = useState<Tab>("applications");
+  const [requestedTab, setRequestedTab] = useQueryParam("tab", "");
+  const tab: Tab = requestedTab === "applications" || requestedTab === "opportunities" || requestedTab === "funding"
+    ? requestedTab
+    : "applications";
+  const setTab = (next: Tab) => setRequestedTab(next === "applications" ? "" : next);
   const [statusFilter, setStatusFilter] = useState("");
 
   const [newAppOpen, setNewAppOpen] = useState(false);

@@ -48,7 +48,7 @@ Authenticated workspace under `/app`:
 - `/app/messages`, `/app/calendar`, `/app/notifications`
 - `/app/profile` — profile, password and MFA management
 - `/app/analytics` — role-scoped analytics with CSV/XLSX/PDF export
-- `/app/admin`, `/app/admin/users`, `/app/admin/university`, `/app/admin/curriculum` — administration console
+- `/app/admin`, `/app/admin/users`, `/app/admin/university`, `/app/admin/curriculum` — shared admin/Idea Chancellor command centre (Overview KPIs, oversight queues, module quick links) plus permission-gated admin console tabs (health, settings, AI agents/providers, stage templates, audit, jobs, AI usage) and management pages. Tabs and module pages accept `?tab=` deep links.
 
 Navigation and actions are permission-aware, but **the API enforces every authorization rule**; hiding a control is only a convenience.
 

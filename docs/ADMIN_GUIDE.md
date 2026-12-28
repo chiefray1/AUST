@@ -1,28 +1,42 @@
 # Administration Guide
 
-This guide is for AUST platform administrators (`super_admin`) and for staff with delegated administrative permissions. It explains how to configure the institution, onboard users, manage the academic framework, operate the AI and notification settings, and monitor the platform.
+This guide is for AUST platform administrators (`super_admin`), the **Idea Chancellor** (`idea_chancellor`) and staff with delegated administrative permissions. It explains how to use the shared command centre, configure the institution, onboard users, manage the academic framework, operate the AI and notification settings, and monitor the platform.
 
 Every action described here is enforced by the backend API with permission checks (`require_perms(...)`). The web console hides controls you cannot use, but hiding a control is never the security boundary.
 
 ---
 
-## 1. Accessing the admin console
+## 1. Accessing the admin console and command centre
 
-Sign in at `/login` (web) and open **Administration** (`/app/admin`). The console is split into permission-aware tabs:
+Sign in at `/login` (web) and open **Administration → Admin Console** (`/app/admin`). The page opens on the **Overview** command centre for accounts with `admin:dashboard` (`super_admin` and `idea_chancellor`); other administrators land on the first tab their permissions allow. The console is split into permission-aware tabs and pages:
 
 | Tab / page | Route in web app | Required permission(s) |
 | --- | --- | --- |
-| Overview / health | `/app/admin` → Health | `admin:health` |
-| System settings | `/app/admin` → Settings | `settings:manage` |
-| AI agents | `/app/admin` → Agents | `ai:configure` |
-| AI providers | `/app/admin` → Providers | `ai:configure` |
-| Stage templates | `/app/admin` → Stages | `settings:manage` |
-| Audit log | `/app/admin` → Audit | `audit:view` |
+| Overview (command centre) | `/app/admin` → Overview | `admin:dashboard` (`super_admin` via `*`; `idea_chancellor`) |
+| Health & integrations | `/app/admin` → Health & integrations | `admin:health` |
+| System settings | `/app/admin` → System settings | `settings:manage` |
+| AI agents | `/app/admin` → AI agents | `ai:configure` |
+| AI providers | `/app/admin` → AI providers | `ai:configure` |
+| Stage templates | `/app/admin` → Stage templates | `settings:manage` |
+| Audit log | `/app/admin` → Audit log | `audit:view` |
 | Jobs | `/app/admin` → Jobs | `admin:health` |
-| AI usage | `/app/admin` → Usage | `admin:health` or `ai:configure` |
+| AI usage | `/app/admin` → AI usage | `admin:health` or `ai:configure` |
 | Users & roles | `/app/admin/users` | `users:manage` (role changes also require `roles:manage`) |
 | University structure | `/app/admin/university` | `org:manage` |
 | Curriculum (rubrics & grade scale) | `/app/admin/curriculum` | `assessments:manage_rubrics` / `assessments:approve` for grade scale |
+
+Each tab supports `?tab=<value>` deep links (for example `/app/admin?tab=settings`); target modules also accept `?tab=` (for example `/app/grades?tab=appeals`, `/app/incubation?tab=funding`, `/app/admin/university?tab=sessions`).
+
+### Shared command centre (super admin + Idea Chancellor)
+
+`GET /api/v1/admin/overview` (permission `admin:dashboard`) powers the Overview tab. It is the only administration endpoint shared by the two roles; every tab in the table above other than Overview keeps its admin-only permission and returns `403` for the Idea Chancellor.
+
+- **Header & current term** — your role badge, the active academic session/semester and its lock state, plus the generation time and a Refresh button (the page also refreshes every 60 seconds).
+- **KPI cards** — active/total users (students/staff split), live projects (incubating and at-risk), pending approvals (stages, assessments, draft grades, approved grades awaiting publication) and open oversight items (appeals, incubation, funding, startup verification).
+- **Oversight queues** — nine live, oldest-first queues, each showing the total count and up to six items with a deep link to the exact working screen: ideas awaiting review, stages awaiting approval, assessments awaiting approval, draft/approved grades, open grade appeals, incubation applications (including those recommended and awaiting a final decision), funding applications, startup registrations awaiting verification and at-risk active projects (overdue stages or milestones). Every queue is computed from the database at request time and disappears from the queue as soon as it is actioned.
+- **Manage the system** — quick links, gated by your role's capability flags, to Users & roles, University setup, Rubrics & grading scale, Ideas review, Projects & stages, Grades & moderation, Grade appeals, Incubation pipeline, Funding & opportunities, Startup verification, Knowledge library, Innovation passports and Analytics & exports.
+- **Platform administration** — super-admin-only shortcuts to the admin tabs (settings, AI agents, AI providers, stage templates, audit log, jobs, AI usage, health). The Idea Chancellor does not see this section and receives `403` from those endpoints.
+- **Recent activity** — the latest audit-log entries, returned only when the caller holds `audit:view` (super admin). For the Idea Chancellor the response contains `recent_activity: []` and the panel is hidden.
 
 Relevant API paths are under `/api/v1/admin/*`, `/api/v1/users*`, `/api/v1/university/*`, `/api/v1/rubrics*` and `/api/v1/grade-scale`. The full machine-readable contract is in [`docs/openapi.json`](openapi.json).
 
@@ -51,7 +65,7 @@ The core seed defines eight roles:
 | `external_mentor` | Mentor assigned projects, schedule mentorship sessions |
 | `assessment_panel` | Assess final-stage projects and approve assessments |
 | `faculty_admin` | Faculty-wide oversight, assessment moderation/publication, analytics export, incubation review |
-| `idea_chancellor` | Institution-wide supervision, assignment management, overrides, incubation/funding decisions, passport issuance |
+| `idea_chancellor` | Institution-wide supervision, shared command centre (`admin:dashboard`), assignment management, overrides, incubation/funding decisions, passport issuance |
 | `university_management` | Read-only strategic overview plus incubation/funding decisions |
 | `super_admin` | Full platform configuration and user management |
 
@@ -82,6 +96,7 @@ Use **Download template** (`GET /api/v1/users/import/template`) and **Import CSV
 - Assign or revoke roles on the same page (`POST /api/v1/users/{id}/roles`). Revoking a role takes effect on the user's next permission check; existing access tokens carry role claims, so refresh or re-login may be needed. For immediate offboarding set `is_active=false` (blocked at authentication and on token use).
 - **Reset password** (`POST /api/v1/users/{id}/reset-password`) returns/sets a temporary password; all existing refresh tokens for that user are revoked.
 - Deactivation is preferred over deletion. Deleted users are soft-deleted (`deleted_at`) and hidden from normal lists.
+- **Super-admin protection:** only a `super_admin` may assign the `super_admin` role, or update, reset the password of, change the roles of or deactivate a `super_admin` account. Any other account delegated `users:manage`/`roles:manage` receives `403 forbidden` for those attempts.
 
 ### Directory endpoint
 

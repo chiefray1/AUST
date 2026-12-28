@@ -13,8 +13,8 @@ This file is the single source of truth for what has been built, what has been v
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| Backend API (`apps/api`) | Complete | FastAPI app with 177 documented API paths / 97 schemas in `docs/openapi.json`; 8 roles, 46 permissions; all Stage 0–13 domain routers implemented. |
-| Backend automated tests | Passing | **63 passed** (15 mandatory acceptance scenarios + 48 focused tests) against isolated, fully seeded SQLite copies. See [Test results](#test-results). |
+| Backend API (`apps/api`) | Complete | FastAPI app with 178 documented API paths / 97 schemas in `docs/openapi.json`; 8 roles, 46 permissions; all Stage 0–13 domain routers implemented, plus the shared admin/Idea Chancellor command-centre API. |
+| Backend automated tests | Passing | **66 passed** (15 mandatory acceptance scenarios + 51 focused tests) against isolated, fully seeded SQLite copies. See [Test results](#test-results). |
 | Database schema & migrations | Complete (SQLite-verified; PostgreSQL SQL generated) | 67 application tables; initial Alembic revision `652c86b1df2c`. Fresh SQLite `upgrade head` + `alembic check` + `downgrade base` passed; offline PostgreSQL SQL generated (68 `CREATE TABLE`, 36 `JSONB`). |
 | Web client (`apps/web`) | Complete | Next.js 15.5.31 App Router, 28 application routes (+404). `tsc --noEmit` and `next build` pass. |
 | Mobile client (`apps/mobile`) | Complete for mobile scope | Expo SDK 52 / React Native 0.76.9 / expo-router 4. Screens for auth+MFA, dashboard, ideas, project workspace (roadmap, assignments, AI mentor), passport, grades, calendar, notifications/preferences/devices, offline queue/drafts, profile/security. Strict `tsc --noEmit` passes; **17** offline-queue unit tests pass. Not launched on a device/emulator here. |
@@ -43,6 +43,7 @@ All roadmap stages (see `docs/ROADMAP.md`) have working implementation:
 - **Stage 11 — Analytics & reporting:** role-scoped student/department/faculty/university analytics, `/analytics/my-summary`, CSV/XLSX/PDF exports.
 - **Stage 12 — Mobile application:** Expo app covering auth/MFA, dashboard, ideas, projects + workspace tabs (overview, roadmap, assignments, AI mentor), Innovation Passport (own + staff issuance), grades, calendar, notifications/preferences/devices, offline submission queue + drafts, profile/password/MFA. Push notification handler and tap-to-route wired.
 - **Stage 13 — Security, integration & production:** rate-limiting middleware (in-memory, optional Redis), security headers, upload limits/allowlist, audit trail, secrets via environment, structured error handling, Dockerfiles + Compose, CI workflow, backup/restore scripts, documentation set.
+- **Post-roadmap — shared admin command centre (super admin + Idea Chancellor):** `admin:dashboard` permission and `GET /api/v1/admin/overview` (live KPI counters, nine oldest-first oversight queues with up to six items each, current term/lock state, role capability flags, recent audit activity only with `audit:view`); Overview tab in `/app/admin` shared by both roles with oversight queue cards, module quick links, platform-administration shortcuts and deep links (`?tab=`, `?status=`); admin-only tabs and endpoints keep their stricter permissions; super-admin anti-escalation guard for delegated user/role managers.
 
 ---
 
@@ -53,12 +54,12 @@ All roadmap stages (see `docs/ROADMAP.md`) have working implementation:
 - Security: bcrypt with SHA-256 pre-hash, JWT HS256, rotating refresh tokens stored hashed, TOTP MFA (pure-Python HMAC), Fernet-encrypted provider keys and MFA secrets, password policy, audit logging of significant actions.
 - Robustness: consistent error envelope, request IDs, pydantic validation, SQLite foreign keys enabled (`PRAGMA foreign_keys=ON`), `JSONType` (JSON/JSONB), UTC datetimes, storage abstraction (local filesystem or S3/MinIO).
 - Seed CLI: `python -m app.seed --core --admin --demo` (idempotent; `--demo` refused when `APP_ENV=production`).
-- OpenAPI snapshot: `docs/openapi.json` (OpenAPI 3.1.0, 177 paths, 97 schemas).
+- OpenAPI snapshot: `docs/openapi.json` (OpenAPI 3.1.0, 178 paths, 97 schemas).
 
 ### Web (`apps/web`) — 28 application routes
 - Public: `/` (landing), `/showcase`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/p/[token]` (public passport), `/verify`, `/verify/[code]`.
 - App: `/app` (dashboard), `/app/ideas`, `/app/ideas/new`, `/app/ideas/[id]`, `/app/projects`, `/app/projects/[id]` (11 tabs: Overview, Roadmap, Assignments, Tasks, Mentorship, Discussion, Documents, Research, AI Mentor, Venture & Incubation, Assessment & Grades — some hidden by permission), `/app/grades`, `/app/incubation`, `/app/library`, `/app/passport`, `/app/messages`, `/app/calendar`, `/app/notifications` (inbox, preferences, devices), `/app/profile` (profile, password, MFA), `/app/analytics`.
-- Admin: `/app/admin` (health, settings, AI agents/providers, stage templates, audit, jobs, AI usage), `/app/admin/users` (users, roles, CSV import), `/app/admin/university` (structure + sessions/semesters), `/app/admin/curriculum` (rubrics, grade scale).
+- Admin: `/app/admin` (shared Overview command centre for `super_admin` + `idea_chancellor`, then health, settings, AI agents/providers, stage templates, audit, jobs, AI usage as permitted), `/app/admin/users` (users, roles, CSV import), `/app/admin/university` (structure + sessions/semesters), `/app/admin/curriculum` (rubrics, grade scale). Module pages accept `?tab=` deep links used by the command centre.
 - Shared UI kit (`src/components/ui.tsx`), TanStack Query data layer, middleware/auth guard, permission-aware navigation. `npm run typecheck` and `npm run build` pass (Next.js 15.5.31).
 
 ### Mobile (`apps/mobile`)
@@ -102,7 +103,7 @@ Last verified: **2026-12-28** (authoring environment: Windows, Python 3.12.10, N
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Backend test suite | `cd apps/api && python -X utf8 -m pytest tests -q --tb=short` | **63 passed** in **530.53 s (8 min 50 s)**; 1 non-failing deprecation warning from Starlette `TestClient` |
+| Backend test suite | `cd apps/api && python -X utf8 -m pytest tests -q --tb=short` | **66 passed** in **511.24 s (8 min 31 s)**; 1 non-failing deprecation warning from Starlette `TestClient` |
 | Alembic — fresh SQLite | `alembic upgrade head` → `alembic check` → `alembic downgrade base` | Passed: 68 tables created (67 app + `alembic_version`), no new upgrade operations, downgrade back to empty schema (only `alembic_version` remains) |
 | Alembic — PostgreSQL SQL (offline) | `DATABASE_URL=postgresql+psycopg://... alembic upgrade head --sql` | Passed: 68 `CREATE TABLE`, 36 `JSONB` columns, 103 indexes generated (not executed against a live server) |
 | Web typecheck | `cd apps/web && npm.cmd run typecheck` | Passed |
@@ -112,7 +113,7 @@ Last verified: **2026-12-28** (authoring environment: Windows, Python 3.12.10, N
 | Backup/restore round-trip | `scripts/backup.py` → `scripts/restore.py --dry-run` → `--yes` | Passed for SQLite + local storage with temporary data (DB row and storage files restored to backup state; pre-restore safety copy created) |
 | YAML parse | `docker-compose.yml`, `.github/workflows/ci.yml` | Both parse; Compose services: postgres, redis, qdrant, minio, minio-init, api, worker, web; CI jobs: backend, web, mobile |
 
-### Backend test breakdown (63 tests)
+### Backend test breakdown (66 tests)
 
 | File | Tests | Focus |
 | --- | ---: | --- |
@@ -125,6 +126,7 @@ Last verified: **2026-12-28** (authoring environment: Windows, Python 3.12.10, N
 | `test_collaboration_library.py` | 4 | Discussions, messages, mentorship sessions, contributions, library search/visibility/download/RAG fallback |
 | `test_incubation_passport.py` | 4 | Incubation workflow, funding, startup verification honesty/showcase, passport entries/share/verify/PDF |
 | `test_notifications_analytics_admin.py` | 3 | Notifications/preferences/devices/calendar, role-scoped analytics + exports, admin settings/health/jobs/templates/audit |
+| `test_admin_dashboard.py` | 3 | Shared command centre access/capability scoping, live KPI/queue transitions across the whole workflow (idea, stage, assessment, grade, appeal, incubation, funding, startup verification, at-risk project), audit visibility, admin-only denials, super-admin anti-escalation guard |
 
 The 15 mandatory acceptance scenarios (in `apps/api/tests/test_acceptance_scenarios.py`): account security/RBAC/sessions; idea → project workspace; project-aware advisory AI mentor; supervision scope & revision cycle; ten-stage gates with override; assessment integrity & grade publication; moderation/appeals/semester lock; team collaboration/mentorship/research; library visibility/search/download; incubation readiness/recommendation/approval; funding & startup verification honesty; passport public share/verification/PDF; notifications/preferences/devices/calendar; role-scoped analytics/exports; admin configuration & audit trail.
 
@@ -174,3 +176,4 @@ See `docs/TESTING.md` for test setup, manual smoke checklist, CI details and unv
 
 - **2026-12-28:** Completed documentation set (`ADMIN_GUIDE`, `MOBILE`, `TESTING`, refreshed `README` and status docs), mobile parity screens (notifications, profile/MFA, calendar, grades, offline manager), web notifications device handling fix, Alembic migration verification, backup/restore round-trip verification, CI Alembic step, final test runs.
 - **2026-12-28 (later):** Documented host-port overrides (`API_PORT`, `WEB_PORT`, `REDIS_PORT`, `POSTGRES_PORT`, `QDRANT_HTTP_PORT`, `MINIO_API_PORT`, `MINIO_CONSOLE_PORT`) and the matching `NEXT_PUBLIC_API_URL` / `CORS_ORIGINS` / `WEB_URL` settings for machines where ports 3000, 8000 or 6379 are already occupied (root README, `docs/DEPLOYMENT.md` §6.2, `.env.example`, `apps/web/README.md`). No application code changed.
+- **2026-12-28 (later):** Added the shared admin/Idea Chancellor command centre: `admin:dashboard` permission (46 total; `idea_chancellor` + `super_admin`), `GET /api/v1/admin/overview` (live KPIs, nine oversight queues, current term/lock state, capability flags, audit-gated recent activity), Overview tab in `/app/admin` with role-aware KPI cards, queue cards with deep links, module and platform-administration grids and recent activity; `?tab=` deep-link support on admin, grades, incubation, analytics, passport, university and curriculum pages; super-admin anti-escalation guard on user/role administration; 3 new tests (`test_admin_dashboard.py`, 66 total); docs and `docs/openapi.json` (178 paths) refreshed. Local headless-Chrome smoke check passed for both super admin and Idea Chancellor; web typecheck/build, mobile typecheck/17 tests passed.

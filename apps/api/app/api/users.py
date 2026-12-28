@@ -69,6 +69,15 @@ class ResetPasswordRequest(BaseModel):
     new_password: str | None = None
 
 
+def _is_super_admin(user: User) -> bool:
+    return RoleName.SUPER_ADMIN in role_names(user)
+
+
+def _guard_super_admin_target(target: User, actor: User) -> None:
+    if _is_super_admin(target) and not _is_super_admin(actor):
+        raise forbidden("Only a super administrator can modify a super administrator account.")
+
+
 def _assign_roles(db: Session, user: User, role_names_list: list[str], actor: User):
     valid = {r.name: r for r in db.query(Role).all()}
     desired = set()
@@ -76,6 +85,8 @@ def _assign_roles(db: Session, user: User, role_names_list: list[str], actor: Us
         if name not in valid:
             raise unprocessable(f"Unknown role '{name}'.", "invalid_role")
         desired.add(name)
+    if RoleName.SUPER_ADMIN in desired and not _is_super_admin(actor):
+        raise forbidden("Only a super administrator can assign the super administrator role.")
     existing = {r.name: r for r in db.query(Role).join(UserRole, UserRole.role_id == Role.id).filter(UserRole.user_id == user.id).all()}
     for name in desired - set(existing.keys()):
         db.add(UserRole(user_id=user.id, role_id=valid[name].id, assigned_by=actor.id if actor else None))
@@ -329,6 +340,7 @@ def get_user(user_id: str, db: Session = Depends(get_db), actor: User = Depends(
 @router.patch("/users/{user_id}")
 def update_user(user_id: str, payload: UserUpdateRequest, request: Request, db: Session = Depends(get_db), actor: User = Depends(require_perms("users:manage"))):
     target = get_or_404(db, User, user_id, "User")
+    _guard_super_admin_target(target, actor)
     data = payload.model_dump(exclude_unset=True)
     if "email" in data and data["email"]:
         email = data["email"].lower().strip()
@@ -371,6 +383,7 @@ def update_user(user_id: str, payload: UserUpdateRequest, request: Request, db: 
 @router.delete("/users/{user_id}")
 def deactivate_user(user_id: str, request: Request, db: Session = Depends(get_db), actor: User = Depends(require_perms("users:manage"))):
     target = get_or_404(db, User, user_id, "User")
+    _guard_super_admin_target(target, actor)
     if target.id == actor.id:
         raise unprocessable("You cannot deactivate your own account.", "self_deactivation")
     target.is_active = False
@@ -384,6 +397,7 @@ def deactivate_user(user_id: str, request: Request, db: Session = Depends(get_db
 @router.post("/users/{user_id}/roles")
 def set_user_roles(user_id: str, payload: RolesRequest, request: Request, db: Session = Depends(get_db), actor: User = Depends(require_perms("roles:manage"))):
     target = get_or_404(db, User, user_id, "User")
+    _guard_super_admin_target(target, actor)
     if not payload.roles:
         raise unprocessable("A user must have at least one role.", "roles_required")
     if target.id == actor.id and RoleName.SUPER_ADMIN not in payload.roles and RoleName.SUPER_ADMIN in role_names(actor):
@@ -399,6 +413,7 @@ def set_user_roles(user_id: str, payload: RolesRequest, request: Request, db: Se
 @router.post("/users/{user_id}/reset-password")
 def admin_reset_password(user_id: str, payload: ResetPasswordRequest, request: Request, db: Session = Depends(get_db), actor: User = Depends(require_perms("users:manage"))):
     target = get_or_404(db, User, user_id, "User")
+    _guard_super_admin_target(target, actor)
     password = payload.new_password or f"Aust-{new_token(6)}!7"
     validate_password_strength(password)
     target.password_hash = hash_password(password)

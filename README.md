@@ -10,10 +10,10 @@ Built around the African University of Science and Technology (AUST) context: fa
 
 | Area | State |
 | --- | --- |
-| Backend API (`apps/api`) | **Implemented.** FastAPI app, 8 roles, 46 permissions, full 10-stage engine, AI mentorship gateway with local deterministic fallback, assessments/grades/publication, collaboration, library/RAG, incubation/funding/startups, Innovation Passport, notifications, analytics/exports, admin, audit, jobs. |
-| Backend tests | **63 tests collected and passing** (15 mandatory end-to-end acceptance scenarios + 48 focused tests) against isolated seeded SQLite copies. See `DEVELOPMENT_STATUS.md` for the final run record. |
+| Backend API (`apps/api`) | **Implemented.** FastAPI app, 8 roles, 46 permissions, full 10-stage engine, AI mentorship gateway with local deterministic fallback, assessments/grades/publication, collaboration, library/RAG, incubation/funding/startups, Innovation Passport, notifications, analytics/exports, admin (including the shared admin/Idea Chancellor command-centre API), audit, jobs. |
+| Backend tests | **66 tests collected and passing** (15 mandatory end-to-end acceptance scenarios + 51 focused tests) against isolated seeded SQLite copies. See `DEVELOPMENT_STATUS.md` for the final run record. |
 | Database migrations | **Present and verified locally:** `apps/api/alembic.ini`, `apps/api/alembic/` and initial revision `652c86b1df2c` (67 tables). Fresh SQLite upgrade/drift check/downgrade passed; offline PostgreSQL SQL generated (68 `CREATE TABLE`, 36 `JSONB` columns). **Not applied to a live PostgreSQL server here.** |
-| Web client (`apps/web`) | **Implemented** (Next.js 15.5 App Router, 28 application routes + 404): public/auth pages, role-aware dashboard, ideas, 11-tab project workspace, grades/assessment, incubation, library, passport, messages, calendar, notifications, profile, analytics, admin console (users/CSV, university, curriculum). `tsc --noEmit` and `next build` pass. |
+| Web client (`apps/web`) | **Implemented** (Next.js 15.5 App Router, 28 application routes + 404): public/auth pages, role-aware dashboard, ideas, 11-tab project workspace, grades/assessment, incubation, library, passport, messages, calendar, notifications, profile, analytics, shared admin/Idea Chancellor command centre + admin console (users/CSV, university, curriculum). `tsc --noEmit` and `next build` pass. |
 | Mobile client (`apps/mobile`) | **Implemented** (Expo SDK 52 / React Native 0.76 / expo-router): auth + MFA, dashboard, ideas, project workspace (roadmap, assignments with offline drafts/queue, AI mentor), passport, grades, calendar, notifications/preferences/devices, profile/security. `tsc --noEmit` passes; 17 offline-queue unit tests pass. Not launched on a physical device/emulator in the authoring environment. |
 | Container stack (`docker-compose.yml`, `apps/api/Dockerfile`, `apps/web/Dockerfile`) | **Provided, NOT built or run** — Docker is not installed in the authoring environment. `apps/web/Dockerfile` builds Next.js standalone output; `apps/api/Dockerfile` includes Alembic. Validate with `docker compose config` and build in your environment. |
 | CI (`.github/workflows/ci.yml`) | Workflow YAML provided for backend (with Postgres connectivity check + fresh SQLite migration check + pytest), web (typecheck/build) and mobile (typecheck/tests). **Not yet executed on GitHub Actions.** |
@@ -33,7 +33,7 @@ Built around the African University of Science and Technology (AUST) context: fa
 - **Incubation, funding & startups** — readiness scoring, incubation applications and decisions, funding opportunities and applications, startup profiles, staff-verified business registration evidence (unverified registration is never labelled verified), investor-interest tracking and an opt-in public showcase.
 - **Innovation Passport** — every student gets a passport of verified and self-reported achievements, visibility controls, shareable public profile links, PDF export and public credential verification codes.
 - **Collaboration & communication** — project discussions, direct message threads, mentorship sessions, contribution records, notifications with per-type preferences, push device registration and an aggregated calendar.
-- **Analytics & admin console** — role-scoped analytics with CSV, Excel (`.xlsx`) and PDF export; user management with CSV import; university structure; settings; stage templates; AI provider/agent configuration; audit logs; jobs and health monitoring.
+- **Analytics & admin command centre** — role-scoped analytics with CSV, Excel (`.xlsx`) and PDF export; shared admin/idea-chancellor command centre with live KPIs, nine oversight queues (ideas, stages, assessments, grades, appeals, incubation, funding, startups, at-risk projects) and deep links into each workflow; user management with CSV import; university structure; settings; stage templates; AI provider/agent configuration; audit logs; jobs and health monitoring.
 - **Mobile** — student and reviewer workflows on the go, including offline assignment drafts and a retryable submission queue, document attachments, AI mentor chat, MFA and Innovation Passport sharing/PDF.
 
 ### Who uses it
@@ -45,9 +45,9 @@ Built around the African University of Science and Technology (AUST) context: fa
 | **External Mentor** | Guide assigned projects, schedule mentorship sessions, collaborate on discussions and view shared resources. |
 | **Assessment Panel** | Access projects from Stage 8 onward, submit panel assessments, view assessments and grades, approve assessments. |
 | **Faculty Admin** | Oversee faculty projects, review ideas, recommend incubation, approve/moderate/publish assessments, export analytics, review incubation applications and manage library resources. |
-| **Idea Chancellor** | Institution-wide oversight: manage supervisor/mentor assignments, override milestone approvals with reason, archive projects, manage rubrics/appeals, decide incubation and funding applications, verify startups, issue/verify passport entries, manage library. |
+| **Idea Chancellor** | Institution-wide oversight: shared command-centre dashboard with live KPIs and oversight queues, manage supervisor/mentor assignments, override milestone approvals with reason, archive projects, manage rubrics/appeals, decide incubation and funding applications, verify startups, issue/verify passport entries, manage library. |
 | **University Management** | Read-only strategic overview across projects, analytics and assessments; participate in incubation and funding decisions. |
-| **Super Admin** | Everything, plus user management, role assignment, university structure, system settings, AI configuration, audit logs and health/job monitoring. |
+| **Super Admin** | Everything, plus the shared command centre, user management, role assignment, university structure, system settings, AI configuration, audit logs and health/job monitoring. |
 
 See [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) and [`docs/ADMIN_GUIDE.md`](docs/ADMIN_GUIDE.md) for task-by-task guidance.
 
@@ -132,7 +132,7 @@ AUST/
 │   │   │   └── worker.py     # Background job worker loop
 │   │   ├── alembic.ini       # Alembic config
 │   │   ├── alembic/          # env.py + versions/652c86b1df2c_initial_schema.py
-│   │   ├── tests/            # 63 pytest tests incl. 15 acceptance scenarios
+│   │   ├── tests/            # 66 pytest tests incl. 15 acceptance scenarios
 │   │   ├── requirements.txt
 │   │   ├── Dockerfile        # Python 3.12-slim, non-root runtime user, includes Alembic
 │   │   └── .dockerignore
@@ -141,7 +141,7 @@ AUST/
 ├── docs/
 │   ├── ARCHITECTURE.md       # Architecture design
 │   ├── API_DESIGN.md         # API overview + link to openapi.json
-│   ├── openapi.json          # OpenAPI 3.1 snapshot (177 paths, 97 schemas)
+│   ├── openapi.json          # OpenAPI 3.1 snapshot (178 paths, 97 schemas)
 │   ├── DATABASE.md           # Data model, conventions, migration/seed strategy
 │   ├── ROADMAP.md            # Stages 0–13 scope and gates
 │   ├── SECURITY.md           # Security model, hardening checklist, limitations
@@ -338,7 +338,7 @@ python scripts/restore.py --backup-dir D:\backups\aust --yes
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | How each role uses the platform, from ideas and stages to grades, incubation and the Innovation Passport. |
 | [`docs/ADMIN_GUIDE.md`](docs/ADMIN_GUIDE.md) | User management and CSV import, university structure, categories, stage templates, rubrics, grade scale, AI configuration, settings, audit, health/jobs, backups. |
 | [`docs/MOBILE.md`](docs/MOBILE.md) | Mobile architecture, setup/API URL, screen features, offline queue, push notifications, testing and limitations. |
-| [`docs/TESTING.md`](docs/TESTING.md) | Test setup, all 63 tests, the 15 acceptance scenarios, web/mobile checks, manual smoke checklist, CI, and unverified areas. |
+| [`docs/TESTING.md`](docs/TESTING.md) | Test setup, all 66 tests, the 15 acceptance scenarios, web/mobile checks, manual smoke checklist, CI, and unverified areas. |
 | [`docs/API_DESIGN.md`](docs/API_DESIGN.md) + [`docs/openapi.json`](docs/openapi.json) | API conventions, endpoint groups and the generated OpenAPI 3.1 contract. |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATABASE.md`](docs/DATABASE.md), [`docs/ROADMAP.md`](docs/ROADMAP.md) | Longer design notes and the Stages 0–13 delivery roadmap. |
 | [`apps/web/README.md`](apps/web/README.md), [`apps/mobile/README.md`](apps/mobile/README.md) | Client-specific setup, scripts, routes and Docker notes. |

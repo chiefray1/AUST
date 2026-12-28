@@ -33,6 +33,11 @@
 - `GET /directory/users?role=&q=&limit=` — staff-only lightweight directory for assignment
   and passport pickers (`users:manage`, `projects:review`, `projects:manage_assignments`,
   `passport:issue`, `incubation:review`).
+- `GET /admin/overview` — shared command centre for `super_admin` and `idea_chancellor`
+  (`admin:dashboard`): live KPI counters, nine oversight queues (ideas, stages,
+  assessments, grades, appeals, incubation, funding, startups, at-risk projects) with up
+  to six items each, current term/lock state, capability flags and recent audit activity
+  (only when the caller holds `audit:view`, otherwise `[]`).
 - `GET/PUT /admin/settings` — platform settings (`settings:manage`); public subset via
   `GET /public/config`.
 - `GET/PUT /admin/ai-providers`, `GET/POST/PATCH /admin/ai-agents` — AI configuration;

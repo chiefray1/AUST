@@ -9,6 +9,7 @@ PERMISSIONS: dict[str, str] = {
     "org:manage": "Configure faculties, departments, programmes, academic sessions and semesters.",
     "settings:manage": "Configure platform-wide settings.",
     "audit:view": "View the institutional audit log.",
+    "admin:dashboard": "Access the administration command centre and institution-wide oversight queues.",
     "admin:health": "View system health, jobs and AI usage summaries.",
     "ai:configure": "Configure AI providers, budgets and agents.",
     "analytics:view_university": "View university-wide innovation and assessment analytics.",
@@ -100,6 +101,7 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "library:view",
     ],
     RoleName.IDEA_CHANCELLOR: [
+        "admin:dashboard",
         "projects:view_all",
         "projects:review",
         "projects:manage_assignments",

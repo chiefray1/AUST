@@ -1207,6 +1207,222 @@ export interface AdminHealth {
   ai_usage_30d: AIUsageSummary;
 }
 
+export interface AdminOverviewViewer {
+  id: string;
+  full_name: string;
+  email: string;
+  role: string | null;
+  role_label: string | null;
+  is_super_admin: boolean;
+}
+
+export interface AdminOverviewCurrentTerm {
+  session: string | null;
+  session_status: string | null;
+  semester: string | null;
+  semester_locked: boolean | null;
+}
+
+export interface AdminOverviewKpis {
+  users_total: number;
+  users_active: number;
+  students_total: number;
+  staff_total: number;
+  ideas_total: number;
+  ideas_pending: number;
+  projects_total: number;
+  projects_active: number;
+  projects_at_risk: number;
+  projects_incubating: number;
+  stages_pending: number;
+  assessments_pending: number;
+  grades_draft: number;
+  grades_approved: number;
+  grades_published: number;
+  appeals_open: number;
+  incubation_open: number;
+  incubation_awaiting_decision: number;
+  funding_open: number;
+  startups_total: number;
+  startups_verified: number;
+  startups_pending_verification: number;
+  library_published: number;
+  library_drafts: number;
+}
+
+export interface AdminOverviewQueue<T> {
+  count: number;
+  items: T[];
+}
+
+export interface AdminIdeaQueueItem {
+  id: string;
+  title: string;
+  status: string;
+  category: string | null;
+  confidentiality_level: string | null;
+  submitted_by: UserBrief | null;
+  submitted_at: string | null;
+}
+
+export interface AdminStageQueueItem {
+  id: string;
+  project_id: string;
+  project_code: string;
+  project_title: string;
+  stage_number: number;
+  stage_name: string;
+  due_date: string | null;
+  submitted_at: string | null;
+  owner: UserBrief | null;
+}
+
+export interface AdminAssessmentQueueItem {
+  id: string;
+  project_id: string;
+  project_code: string;
+  project_title: string;
+  stage_number: number;
+  assessor_type: string;
+  assessor: UserBrief | null;
+  total_score: number | null;
+  percentage: number | null;
+  status: string;
+  submitted_at: string | null;
+}
+
+export interface AdminGradeQueueItem {
+  id: string;
+  project_id: string;
+  project_code: string;
+  project_title: string;
+  student: UserBrief | null;
+  percentage: number | null;
+  letter_grade: string | null;
+  completeness: number | null;
+  status: string;
+  updated_at: string | null;
+}
+
+export interface AdminAppealQueueItem {
+  id: string;
+  grade_id: string;
+  project_id: string;
+  project_code: string;
+  project_title: string;
+  student: UserBrief | null;
+  reason: string;
+  status: string;
+  created_at: string | null;
+}
+
+export interface AdminIncubationQueueItem {
+  id: string;
+  project_id: string;
+  project_code: string;
+  project_title: string;
+  status: string;
+  readiness_score: number | null;
+  cohort: string | null;
+  submitted_by: UserBrief | null;
+  updated_at: string | null;
+}
+
+export interface AdminFundingQueueItem {
+  id: string;
+  opportunity_id: string;
+  opportunity_title: string;
+  project_id: string;
+  project_code: string;
+  project_title: string;
+  status: string;
+  amount_requested: number | null;
+  currency: string;
+  submitted_by: UserBrief | null;
+  created_at: string | null;
+}
+
+export interface AdminStartupQueueItem {
+  id: string;
+  project_id: string;
+  project_code: string;
+  project_title: string;
+  startup_name: string;
+  registration_status: string;
+  evidence_attached: boolean;
+  stage: string;
+  updated_at: string | null;
+}
+
+export interface AdminAtRiskQueueItem {
+  project_id: string;
+  project_code: string;
+  title: string;
+  current_stage: number;
+  stage_status: string;
+  owner: UserBrief | null;
+  overdue_stages: number;
+  overdue_milestones: number;
+  earliest_due_at: string | null;
+}
+
+export interface AdminOverviewQueues {
+  ideas: AdminOverviewQueue<AdminIdeaQueueItem>;
+  stages: AdminOverviewQueue<AdminStageQueueItem>;
+  assessments: AdminOverviewQueue<AdminAssessmentQueueItem>;
+  grades: AdminOverviewQueue<AdminGradeQueueItem>;
+  appeals: AdminOverviewQueue<AdminAppealQueueItem>;
+  incubation: AdminOverviewQueue<AdminIncubationQueueItem>;
+  funding: AdminOverviewQueue<AdminFundingQueueItem>;
+  startups: AdminOverviewQueue<AdminStartupQueueItem>;
+  at_risk_projects: AdminOverviewQueue<AdminAtRiskQueueItem>;
+}
+
+export interface AdminOverviewActivity {
+  id: string;
+  action: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  actor: UserBrief | null;
+  actor_role: string | null;
+  created_at: string | null;
+}
+
+export interface AdminOverviewCapabilities {
+  overview: boolean;
+  settings: boolean;
+  users: boolean;
+  roles: boolean;
+  org: boolean;
+  audit: boolean;
+  ai_configure: boolean;
+  health: boolean;
+  rubrics: boolean;
+  ideas_review: boolean;
+  projects: boolean;
+  assignments: boolean;
+  grades: boolean;
+  appeals: boolean;
+  incubation: boolean;
+  funding: boolean;
+  startups: boolean;
+  library: boolean;
+  library_manage: boolean;
+  passport: boolean;
+  analytics: boolean;
+  export: boolean;
+}
+
+export interface AdminOverview {
+  generated_at: string;
+  viewer: AdminOverviewViewer;
+  current_term: AdminOverviewCurrentTerm;
+  kpis: AdminOverviewKpis;
+  queues: AdminOverviewQueues;
+  recent_activity: AdminOverviewActivity[];
+  capabilities: AdminOverviewCapabilities;
+}
+
 export interface Job {
   id: string;
   job_type: string;

@@ -208,6 +208,7 @@ The library contains curated resources (templates, guides, research papers, case
 
 The Idea Chancellor has institution-wide operational permissions in addition to the above:
 
+- **Command centre:** open **Administration → Admin Console → Overview** (`/app/admin`) for the shared admin/Idea Chancellor dashboard: live KPI cards, oversight queues (ideas, stages, assessments, grades, appeals, incubation, funding, startup verification, at-risk projects) with links straight into each workflow, and quick links to every module your role can use. Platform configuration tabs and the audit log are not available to this role.
 - **Project administration:** assign or remove **supervisors** and **mentors** on any project, customise stages, override pending milestones when approving a stage (a reason is mandatory and audited), reopen approved stages, archive projects with a reason, and view/download documents across projects (except other users' private documents).
 - **Assessment leadership:** manage rubrics (create new versions, edit inactive drafts, activate a rubric), manage grade-scale information, approve/reject assessments, compute grades, approve, moderate and publish grades, and resolve student appeals (including adjusting grades, even on locked grades where policy allows, with moderation history).
 - **Incubation & funding:** review and decide incubation applications, manage funding opportunities (create/update) and decide funding applications.

@@ -36,6 +36,7 @@ import { useToast } from "@/components/toast";
 import { api, errorMessage } from "@/lib/api";
 import { hasPerm, useAuthStore } from "@/lib/auth-store";
 import { formatDateTime, titleCase } from "@/lib/format";
+import { useQueryParam } from "@/lib/hooks";
 import { useAction } from "@/lib/use-action";
 import type { AcademicSession, Category, Department, Faculty, Programme, Semester } from "@/lib/types";
 
@@ -462,7 +463,12 @@ export default function AdminUniversityPage() {
   const { busy, run } = useAction();
   const canManage = hasPerm(user, "org:manage");
 
-  const [tab, setTab] = useState<Tab>("faculties");
+  const [requestedTab, setRequestedTab] = useQueryParam("tab", "");
+  const tab: Tab =
+    requestedTab === "faculties" || requestedTab === "departments" || requestedTab === "programmes" || requestedTab === "sessions" || requestedTab === "categories"
+      ? requestedTab
+      : "faculties";
+  const setTab = (next: Tab) => setRequestedTab(next === "faculties" ? "" : next);
   const [facultyModal, setFacultyModal] = useState<{ open: boolean; faculty: Faculty | null }>({ open: false, faculty: null });
   const [departmentModal, setDepartmentModal] = useState<{ open: boolean; department: Department | null }>({ open: false, department: null });
   const [programmeModal, setProgrammeModal] = useState<{ open: boolean; programme: Programme | null }>({ open: false, programme: null });

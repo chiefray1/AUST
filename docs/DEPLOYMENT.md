@@ -525,6 +525,7 @@ Recommended schedule: nightly database + storage backup, retained off-host with 
 | --- | --- | --- |
 | `GET /health` (and `/api/v1/health`) | Liveness / basic info | 200 with `{status:"ok", app, version:"1.0.0", environment, time}`. Does not touch dependencies. Used by the Dockerfile/Compose healthcheck. |
 | `GET /health/ready` (and `/api/v1/health/ready`) | Readiness | Executes `SELECT 1` and initialises storage. **200** only if database and storage are OK; otherwise **503**. Also reports `ai.default_provider`, and `configured` flags for `redis`, `email`, `push`, `qdrant`, `sis` (presence of config, not a live connectivity test). |
+| `GET /api/v1/admin/overview` | Shared command centre (`admin:dashboard`; `super_admin` and `idea_chancellor`) | Live KPI counters, oversight queues (up to 6 items each), current term, capability flags and recent audit activity (only with `audit:view`). |
 | `GET /api/v1/admin/health` | Admin diagnostics (`admin:health`) | DB dialect/counts, job counts + recent failures, storage backend, rate-limit/Redis config, default AI provider status and budget, integration configured flags, 30-day AI usage summary, environment and time. |
 | `GET /api/v1/admin/jobs` | Job queue inspection (`admin:health`) | Paginated jobs, optional `status` filter. |
 | `GET /api/v1/admin/ai-usage/summary?days=N` | AI usage (`admin:health` or `ai:configure`) | Token usage summary for the last 1–365 days. |

@@ -54,13 +54,13 @@ Report suspected vulnerabilities privately to the university's IT/security team 
 
 ### Roles and permissions
 
-Authorization is permission-based, not role-name-based. Eight roles exist, each mapped to a set of permission strings (catalogue in `app/core/permissions.py`, seeded into `roles`, `permissions`, `role_permissions`):
+Authorization is permission-based, not role-name-based. Eight roles and 46 permissions exist, each role mapped to a set of permission strings (catalogue in `app/core/permissions.py`, seeded into `roles`, `permissions`, `role_permissions`):
 
 | Role | Scope summary |
 | --- | --- |
-| `super_admin` | Wildcard `*` (all permissions, including `users:manage`, `roles:manage`, `org:manage`, `settings:manage`, `audit:view`, `admin:health`, `ai:configure`). |
+| `super_admin` | Wildcard `*` (all permissions, including `admin:dashboard`, `users:manage`, `roles:manage`, `org:manage`, `settings:manage`, `audit:view`, `admin:health`, `ai:configure`). |
 | `university_management` | Institution-wide read access to projects, analytics, assessments, passports and library; reviews/decides incubation applications and manages funding opportunities/decisions. |
-| `idea_chancellor` | Institution-wide operational oversight: project review/assignment/milestone override/stage customization/archive; assessment manage rubrics, approve, moderate, publish, manage appeals; incubation review/decide/manage/funding; startup verification; passport issue/verify; library management. |
+| `idea_chancellor` | Institution-wide operational oversight: shared command centre (`admin:dashboard`: live KPIs, oversight queues, capability flags); project review/assignment/milestone override/stage customization/archive; assessment manage rubrics, approve, moderate, publish, manage appeals; incubation review/decide/manage/funding; startup verification; passport issue/verify; library management. |
 | `faculty_admin` | Faculty-scoped project visibility; review ideas; recommend incubation; approve/moderate/publish assessments; export analytics; review incubation; manage library resources. |
 | `departmental_supervisor` | Assigned-project and department scope: review ideas, approve milestones/stages, customize stages, grade as supervisor, recommend incubation, schedule supervision, view department analytics and AI conversations. |
 | `external_mentor` | Assigned projects only: supervision scheduling, library access. |
@@ -73,6 +73,8 @@ Enforcement points:
 - Users can hold multiple roles; effective permissions are the union, `*` expands to all permissions.
 - Role assignment (`POST /api/v1/users/{id}/roles`) requires `roles:manage` (only `super_admin` by default).
 - Account administration, settings, audit, AI configuration and health endpoints are restricted to the relevant permissions above.
+- **Shared command centre, strict administration:** `GET /api/v1/admin/overview` requires `admin:dashboard`, granted only to `idea_chancellor` (plus `super_admin` via `*`). Every other `/api/v1/admin/*` route keeps its stricter permission (`settings:manage`, `admin:health`, `audit:view`, `ai:configure`) and returns `403` for the Idea Chancellor; the overview itself omits recent audit activity unless the caller holds `audit:view`.
+- **Anti-escalation guard:** only a `super_admin` may assign the `super_admin` role or update, reset the password of, change roles on, or deactivate a `super_admin` account. Delegated `users:manage`/`roles:manage` holders cannot escalate privileges or modify super-admin accounts (`403 forbidden`).
 
 ### Project-level scoping
 

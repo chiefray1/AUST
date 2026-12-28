@@ -40,6 +40,7 @@ import { useToast } from "@/components/toast";
 import { api, downloadFile, errorMessage, queryString } from "@/lib/api";
 import { hasPerm, useAuthStore } from "@/lib/auth-store";
 import { formatDate, formatDateTime, statusLabel, titleCase } from "@/lib/format";
+import { useQueryParam } from "@/lib/hooks";
 import { useAction } from "@/lib/use-action";
 import type { Passport, PassportEntry } from "@/lib/types";
 
@@ -67,7 +68,9 @@ export default function PassportPage() {
   const { busy, run } = useAction();
   const canIssue = hasPerm(user, "passport:issue");
 
-  const [tab, setTab] = useState<"passport" | "issue">("passport");
+  const [requestedTab, setRequestedTab] = useQueryParam("tab", "");
+  const tab: "passport" | "issue" = requestedTab === "issue" && canIssue ? "issue" : "passport";
+  const setTab = (next: "passport" | "issue") => setRequestedTab(next === "passport" ? "" : next);
   const [editOpen, setEditOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
 

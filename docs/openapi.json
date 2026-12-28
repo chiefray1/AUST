@@ -1986,6 +1986,31 @@
         ]
       }
     },
+    "/api/v1/admin/overview": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "summary": "Admin Overview",
+        "description": "Shared command centre for super administrators and the Idea Chancellor.\n\nReturns live KPI counters, actionable oversight queues, recent audit activity (only for\n`audit:view` holders) and capability flags used to tailor the web console. Platform\nconfiguration endpoints keep their stricter admin-only permission checks.",
+        "operationId": "admin_overview_api_v1_admin_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/settings": {
       "get": {
         "tags": [
@@ -16063,11 +16088,6 @@
     {
       "name": "Analytics & reporting",
       "description": "University, departmental and personal analytics with exports."
-    }
-  ],
-  "servers": [
-    {
-      "url": "http://localhost:8000"
     }
   ]
 }

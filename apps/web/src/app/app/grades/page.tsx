@@ -24,6 +24,7 @@ import { useToast } from "@/components/toast";
 import { api, errorMessage, queryString } from "@/lib/api";
 import { hasAnyPerm, hasPerm, useAuthStore } from "@/lib/auth-store";
 import { formatDateTime, statusLabel, statusTone } from "@/lib/format";
+import { useQueryParam } from "@/lib/hooks";
 import { useAction } from "@/lib/use-action";
 import type { Grade, GradeAppeal, Paginated } from "@/lib/types";
 
@@ -47,7 +48,19 @@ export default function GradesPage() {
   const canModerate = hasPerm(user, "assessments:moderate");
   const canManageAppeals = hasPerm(user, "assessments:manage_appeals");
 
-  const [view, setView] = useState<"mine" | StaffTab>(isStudent && !canViewAllGrades ? "mine" : "grades");
+  const [requestedView, setRequestedView] = useQueryParam("tab", "");
+  const defaultView: "mine" | StaffTab = isStudent && !canViewAllGrades ? "mine" : "grades";
+  const allowedViews = useMemo(() => {
+    const list: ("mine" | StaffTab)[] = [];
+    if (isStudent) list.push("mine");
+    if (canViewAllGrades) list.push("grades");
+    if (canManageAppeals) list.push("appeals");
+    return list;
+  }, [isStudent, canViewAllGrades, canManageAppeals]);
+  const view = (allowedViews as string[]).includes(requestedView)
+    ? (requestedView as "mine" | StaffTab)
+    : (allowedViews.includes(defaultView) ? defaultView : allowedViews[0] ?? "grades");
+  const setView = (next: "mine" | StaffTab) => setRequestedView(next === defaultView ? "" : next);
   const [gradeStatus, setGradeStatus] = useState("");
   const [gradePage, setGradePage] = useState(1);
   const [appealStatus, setAppealStatus] = useState("");

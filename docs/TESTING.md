@@ -28,7 +28,7 @@ npm.cmd test
 
 | Check | Result |
 | --- | --- |
-| Backend pytest | **63 passed** (15 acceptance scenarios + 48 focused tests), see `DEVELOPMENT_STATUS.md` for timestamp/details |
+| Backend pytest | **66 passed** (15 acceptance scenarios + 51 focused tests), see `DEVELOPMENT_STATUS.md` for timestamp/details |
 | Web TypeScript | `tsc --noEmit` — passed |
 | Web production build | `next build` — passed (Next.js 15.5.31, all routes compiled) |
 | Mobile TypeScript | `tsc --noEmit` — passed |
@@ -52,7 +52,7 @@ How isolation works (`tests/conftest.py`):
 - The `api` fixture signs in all demo roles (`student`, `student2`, `supervisor`, `mentor`, `panel`, `faculty`, `chancellor`, `management`) plus the test admin, returning an `Api` helper with per-role tokens.
 - No live network or external service is required. Bcrypt is real (at low rounds); TOTP uses the real implementation with a helper that computes the current code.
 
-### Test files and counts (63 tests)
+### Test files and counts (66 tests)
 
 | File | Tests | Focus |
 | --- | ---: | --- |
@@ -65,6 +65,7 @@ How isolation works (`tests/conftest.py`):
 | `test_collaboration_library.py` | 4 | Discussions, direct message threads, mentorship sessions, contributions, library resources/search/visibility/download/RAG fallback |
 | `test_incubation_passport.py` | 4 | Incubation readiness/recommendation/decision, funding opportunities/applications, startup verification and showcase honesty, passport entries/share/verify/PDF |
 | `test_notifications_analytics_admin.py` | 3 | Notifications/preferences/devices/calendar, role-scoped analytics with CSV/XLSX/PDF exports, admin settings/health/jobs/templates/audit |
+| `test_admin_dashboard.py` | 3 | Shared admin/Idea Chancellor command centre (`GET /admin/overview`): access and capability scoping, KPI/queue transitions across the full workflow (ideas, stages, assessments, grades, appeals, incubation, funding, startups, at-risk projects), audit visibility, admin-only endpoint denials, and the super-admin anti-escalation guard |
 
 ### The 15 mandatory acceptance scenarios
 
@@ -165,7 +166,7 @@ Run after deployment or significant changes (use demo data locally; never in pro
 11. **Incubation/funding:** submit incubation application, readiness, recommendation, decision; create funding opportunity/apply/decide; create startup profile, verify registration with evidence (unverified is never labelled verified); public showcase only opt-in.
 12. **Passport:** add self entry, toggle visibility, open share link in incognito, verify credential code page, download PDF; staff-issued entry requires `passport:issue`; confidential projects do not leak into public passport/showcase.
 13. **Notifications/calendar/devices:** trigger an event (idea review/grade publication); inbox unread/read/read-all; preferences and muted types; register/delete a device (push delivery only if `PUSH_PROVIDER=expo` and native build); calendar lists deadlines.
-14. **Analytics/admin:** role-scoped analytics; export CSV/XLSX/PDF; admin settings/audit/jobs/health; CSV user import; secret values (AI keys/password hashes) never appear in responses.
+14. **Analytics/admin:** role-scoped analytics; export CSV/XLSX/PDF; shared command centre at `/app/admin` as super admin (KPIs, all queues, platform tabs, recent activity) and as Idea Chancellor (KPIs, oversight queues, module links; admin-only tabs show `403` via API and are hidden; no audit activity); open a queue item to confirm the module deep link; admin settings/audit/jobs/health; CSV user import; secret values (AI keys/password hashes) never appear in responses.
 15. **Mobile:** run the smoke steps in `docs/MOBILE.md`: login, MFA, idea, project tabs, offline queue sync, passport PDF/share, notifications.
 16. **Backup/restore:** run `scripts/backup.py` against a test SQLite DB/storage, then `scripts/restore.py --dry-run` and `--yes` against a scratch target; verify data.
 
