@@ -239,6 +239,36 @@ Environment handling in Compose:
 6. **Compose is a local/development stack**, not a hardened production topology: it exposes database/cache/object-storage ports on the host loopback, uses default credentials, runs no TLS, and bundles MinIO/Qdrant for convenience. For production, use managed/independent services, private networking and a reverse proxy with TLS.
 7. **API image healthcheck:** both Dockerfiles use Node/Python's built-in HTTP client for healthchecks, so no extra packages are required. `worker` uses the same API image and runs `python -m app.worker`; keep a single worker replica unless job locking is added.
 
+### 6.2 Port conflicts and host-port overrides
+
+Compose host ports are parameterised so the stack does not collide with other local applications:
+
+| Variable | Default | Maps to container |
+| --- | --- | --- |
+| `API_PORT` | `8000` | `api:8000` (also the API healthcheck target inside the container is unchanged) |
+| `WEB_PORT` | `3000` | `web:3000` |
+| `POSTGRES_PORT` | `5432` | `postgres:5432` (bound to `127.0.0.1`) |
+| `REDIS_PORT` | `6379` | `redis:6379` (bound to `127.0.0.1`) |
+| `QDRANT_HTTP_PORT` | `6333` | `qdrant:6333` (bound to `127.0.0.1`) |
+| `MINIO_API_PORT` | `9000` | `minio:9000` (bound to `127.0.0.1`) |
+| `MINIO_CONSOLE_PORT` | `9001` | `minio:9001` (bound to `127.0.0.1`) |
+
+If a default port is already taken (for example another Next.js app on 3000 or another API on 8000), add overrides to the repo-root `.env`:
+
+```dotenv
+API_PORT=8110
+WEB_PORT=3100
+REDIS_PORT=6380
+WEB_URL=http://localhost:3100
+CORS_ORIGINS=http://localhost:3100,http://localhost:8081,http://localhost:19006
+NEXT_PUBLIC_API_URL=http://localhost:8110/api/v1
+```
+
+- Only host-side mappings change; intra-container service discovery (`postgres:5432`, `redis:6379`, `qdrant:6333`, `minio:9000`, `http://api:8000`) is unaffected.
+- `NEXT_PUBLIC_API_URL` is the URL the **browser** uses to reach the API (including `/api/v1`) and is inlined by Next.js at build time. After changing it, rebuild the web image: `docker compose up --build -d web`.
+- `CORS_ORIGINS` must include the browser origin of the web app (scheme + host + port) and should match `WEB_URL` for links.
+- For local (non-Docker) runs, apply the same rules manually: start Uvicorn on the chosen API port, set `NEXT_PUBLIC_API_URL` in `apps/web/.env.local`, run `npm.cmd run dev -- -p <WEB_PORT>`, and update `CORS_ORIGINS`.
+
 Stop the stack with `docker compose down` (add `-v` only if you intend to delete the named volumes and all data).
 
 ---

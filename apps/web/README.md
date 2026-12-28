@@ -15,6 +15,8 @@ npm.cmd run dev
 
 Open <http://localhost:3000>. The API's default `CORS_ORIGINS` allows this origin.
 
+If port 3000 is already used by another app, run on another port with `npm.cmd run dev -- -p 3100` (or `npm.cmd run start -- -p 3100` for the production build), set `NEXT_PUBLIC_API_URL` in `.env.local` to wherever the API is reachable (for example `http://localhost:8110/api/v1`), and add `http://localhost:3100` to the API's `CORS_ORIGINS`. The same overrides are supported by Docker Compose through `WEB_PORT`, `API_PORT` and `NEXT_PUBLIC_API_URL` in the repo-root `.env`.
+
 ## Environment
 
 | Variable | Default | Notes |

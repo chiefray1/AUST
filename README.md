@@ -236,7 +236,7 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open `http://localhost:3000`. The API's default `CORS_ORIGINS` already allows `http://localhost:3000`, `http://localhost:8081` and `http://localhost:19006`. See [`apps/web/README.md`](apps/web/README.md) for routes, scripts and Docker usage.
+Open `http://localhost:3000`. The API's default `CORS_ORIGINS` already allows `http://localhost:3000`, `http://localhost:8081` and `http://localhost:19006`. If port 3000 is already in use, run `npm.cmd run dev -- -p 3100` and configure the matching ports as described in [Port conflicts](#port-conflicts-when-3000-8000-or-6379-are-already-in-use). See [`apps/web/README.md`](apps/web/README.md) for routes, scripts and Docker usage.
 
 ### 4. Mobile app (Expo)
 
@@ -261,6 +261,24 @@ docker compose exec api python -m app.seed --core --admin
 The stack defines `postgres:16`, `redis:7`, `qdrant`, `minio` + `minio-init` (creates the `aust-uploads` bucket), `api` (runs `alembic upgrade head` then Uvicorn on port 8000), `worker` (`python -m app.worker`, `EAGER_JOBS=false`) and `web` (Next.js standalone server on port 3000, built by `apps/web/Dockerfile`, build arg `NEXT_PUBLIC_API_URL` default `http://localhost:8000/api/v1`).
 
 > **Caveat:** Docker was not available in the authoring environment, so the Compose stack and Dockerfiles have never been executed there. Use `docker compose config` and build first in your environment. Full deployment guidance, production alternatives and troubleshooting are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
+### Port conflicts (when 3000, 8000 or 6379 are already in use)
+
+Every host port is configurable in the root `.env`. For example, to run the web app on `3100`, the API on `8110` and Redis on `6380`:
+
+```dotenv
+WEB_PORT=3100
+API_PORT=8110
+REDIS_PORT=6380
+WEB_URL=http://localhost:3100
+CORS_ORIGINS=http://localhost:3100,http://localhost:8081,http://localhost:19006
+NEXT_PUBLIC_API_URL=http://localhost:8110/api/v1
+```
+
+- **Docker Compose:** these remap the host ports (`3100→3000`, `8110→8000`, `6380→6379`) and `NEXT_PUBLIC_API_URL` is passed as the `web` build arg. After changing it, rebuild the web image (`docker compose up --build -d web`). Inside the Compose network containers keep using the fixed service ports (`postgres:5432`, `redis:6379`, `minio:9000`, `api:8000`).
+- **Local (no Docker):** start the API on the chosen port (`uvicorn app.main:app --host 127.0.0.1 --port 8110`), put `NEXT_PUBLIC_API_URL=http://localhost:8110/api/v1` in `apps/web/.env.local`, start web with `npm.cmd run dev -- -p 3100`, and make sure the new web origin is listed in the API's `CORS_ORIGINS`. For the mobile app, set `EXPO_PUBLIC_API_URL` to the same API base URL.
+
+Other optional host mappings in Compose: `POSTGRES_PORT` (5432), `QDRANT_HTTP_PORT` (6333), `MINIO_API_PORT` (9000), `MINIO_CONSOLE_PORT` (9001).
 
 ---
 

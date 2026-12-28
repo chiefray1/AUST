@@ -173,3 +173,4 @@ See `docs/TESTING.md` for test setup, manual smoke checklist, CI details and unv
 ## Change log
 
 - **2026-12-28:** Completed documentation set (`ADMIN_GUIDE`, `MOBILE`, `TESTING`, refreshed `README` and status docs), mobile parity screens (notifications, profile/MFA, calendar, grades, offline manager), web notifications device handling fix, Alembic migration verification, backup/restore round-trip verification, CI Alembic step, final test runs.
+- **2026-12-28 (later):** Documented host-port overrides (`API_PORT`, `WEB_PORT`, `REDIS_PORT`, `POSTGRES_PORT`, `QDRANT_HTTP_PORT`, `MINIO_API_PORT`, `MINIO_CONSOLE_PORT`) and the matching `NEXT_PUBLIC_API_URL` / `CORS_ORIGINS` / `WEB_URL` settings for machines where ports 3000, 8000 or 6379 are already occupied (root README, `docs/DEPLOYMENT.md` §6.2, `.env.example`, `apps/web/README.md`). No application code changed.
