@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "AUST Innovation",
+    "slug": "aust-innovation",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "austmobile",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#0B1F3A"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ng.edu.aust.innovation"
+    },
+    "android": {
+      "package": "ng.edu.aust.innovation",
+      "usesCleartextTraffic": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#0B1F3A"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
